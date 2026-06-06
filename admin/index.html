@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpinEat! Admin — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+  <div class="admin-shell">
+    <div id="adminnav"></div>
+    <main class="admin-main">
+      <div class="admin-top">
+        <div>
+          <h1>Dashboard</h1>
+          <p id="welcome">Selamat datang kembali.</p>
+        </div>
+        <a class="btn btn-primary" href="restaurants.html">+ Tambah Restoran</a>
+      </div>
+
+      <div class="kpi-grid" id="kpis"></div>
+
+      <div class="detail-grid" style="margin-top:24px">
+        <div class="panel">
+          <div class="panel-head"><h3>Restoran Rating Tertinggi</h3><a class="btn-ghost" href="restaurants.html">Lihat semua</a></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Restoran</th><th>Kategori</th><th>Rating</th><th>Ulasan</th></tr></thead>
+              <tbody id="topTbl"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Aktivitas Terbaru</h3></div>
+          <div style="padding:8px 22px 18px" id="activity"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    requireAdmin();
+    renderAdminNav('dashboard');
+
+    const user = getCurrentUser();
+    welcome.textContent = `Selamat datang kembali, ${user.name}.`;
+
+    const restos = getRestaurants();
+    const users = getUsers();
+    const hist = getHistory();
+    const promos = getPromos();
+    const avgRating = (restos.reduce((s, r) => s + r.rating, 0) / restos.length).toFixed(1);
+    const totalSpins = users.reduce((s, u) => s + (u.spins || 0), 0);
+
+    kpis.innerHTML = `
+      ${kpi('🍽️', restos.length, 'Total Restoran')}
+      ${kpi('👥', users.length, 'Pengguna Terdaftar')}
+      ${kpiAccent('🎲', totalSpins.toLocaleString('id-ID'), 'Total Spin')}
+      ${kpi('⭐', avgRating, 'Rata-rata Rating')}`;
+
+    function kpi(ic, num, lbl) {
+      return `<div class="kpi"><div class="k-ic">${ic}</div><div class="k-num">${num}</div><div class="k-lbl">${lbl}</div></div>`;
+    }
+    function kpiAccent(ic, num, lbl) {
+      return `<div class="kpi accent"><div class="k-ic">${ic}</div><div class="k-num">${num}</div><div class="k-lbl">${lbl}</div></div>`;
+    }
+
+    // tabel rating tertinggi
+    topTbl.innerHTML = [...restos].sort((a, b) => b.rating - a.rating).slice(0, 5).map(r => `
+      <tr>
+        <td><span class="t-emoji" style="background:${r.tint}22">${r.emoji}</span>${r.name}</td>
+        <td>${r.cuisine}</td>
+        <td>${starHTML(r.rating)} ${r.rating}</td>
+        <td>${r.reviews.toLocaleString('id-ID')}</td>
+      </tr>`).join('');
+
+    // aktivitas dari riwayat spin
+    const acts = hist.slice(0, 6);
+    activity.innerHTML = acts.length ? acts.map(h => {
+      const r = getRestaurant(h.restaurantId);
+      return r ? `<div class="hist-item">
+        <div class="hist-emoji" style="background:${r.tint}22">${r.emoji}</div>
+        <div style="flex:1"><strong>Spin → ${r.name}</strong><div class="muted" style="font-size:13px">${timeAgo(h.at)}</div></div>
+      </div>` : '';
+    }).join('') : `<p class="muted" style="padding:12px 0">Belum ada aktivitas spin. Coba lakukan spin di halaman utama.</p>`;
+  </script>
+</body>
+</html>

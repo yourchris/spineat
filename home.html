@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpinEat! — Beranda</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <!-- Navbar dinamis yang akan dirender lewat js/utils.js -->
+    <div id="topnav"></div>
+
+    <div class="page">
+      <div class="home-header">
+        <h1 id="homeWelcome">Halo, Kawan! 👋</h1>
+        <div class="location">📍 <span>Bali, Indonesia</span></div>
+      </div>
+
+      <!-- Container scrollable untuk feed rekomendasi -->
+      <div class="feed-container" id="feedRoot">
+        <!-- Dirender secara dinamis oleh JavaScript -->
+      </div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    // Memastikan pengguna sudah login
+    requireAuth();
+
+    // Render navigasi bawah untuk halaman beranda
+    renderNav('home');
+
+    // Menampilkan sambutan nama pengguna secara dinamis
+    (function() {
+      const user = getCurrentUser();
+      if (user) {
+        document.getElementById('homeWelcome').textContent = `Halo, ${user.name.split(' ')[0]}! 👋`;
+      }
+    })();
+
+    // Jalankan fungsi rendering feed rekomendasi
+    if (typeof renderHomeFeed === 'function') {
+      renderHomeFeed();
+    }
+  </script>
+</body>
+</html>

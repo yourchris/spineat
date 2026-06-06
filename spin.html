@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpinEat! — The Magic Spin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <div id="topnav"></div>
+
+    <div class="spin-hero">
+      <h1>The <em>Magic Spin</em></h1>
+      <p>Atur preferensimu, putar rodanya, dan biarkan takdir kuliner memutuskan.</p>
+    </div>
+
+    <div class="spin-layout">
+      <!-- Panel filter -->
+      <div class="card pad filters">
+        <h3>Filter Preferensi</h3>
+        <p class="muted" style="font-size:14px">Roda hanya berisi restoran yang cocok.</p>
+
+        <div class="filter-group">
+          <label>Radius Jarak</label>
+          <div class="range-val"><b id="distVal">5</b> km</div>
+          <input type="range" id="distRange" min="1" max="10" value="5" />
+        </div>
+
+        <div class="filter-group">
+          <label>Rentang Harga</label>
+          <div class="chip-row" id="priceChips">
+            <button class="chip on" data-price="1">Rp · Murah</button>
+            <button class="chip on" data-price="2">Rp Rp · Sedang</button>
+            <button class="chip on" data-price="3">Rp Rp Rp · Premium</button>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <label>Status Halal</label>
+          <div class="chip-row" id="halalChips">
+            <button class="chip on" data-halal="all">Semua</button>
+            <button class="chip" data-halal="halal">Halal</button>
+            <button class="chip" data-halal="non">Non-Halal</button>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <label>Jenis Masakan</label>
+          <div class="field" style="margin-top:10px">
+            <select id="cuisineSel"></select>
+          </div>
+        </div>
+
+        <p class="muted" style="font-size:13px;margin-top:18px">
+          <span id="matchCount">0</span> restoran cocok dengan filtermu.
+        </p>
+      </div>
+
+      <!-- Panggung roda -->
+      <div class="wheel-stage">
+        <div id="wheelArea">
+          <div class="wheel-box">
+            <div class="wheel-pointer"></div>
+            <canvas id="wheel" width="600" height="600"></canvas>
+            <div class="wheel-hub">🍽️</div>
+          </div>
+        </div>
+        <button id="spinBtn" class="btn btn-primary btn-lg">🎲 Putar Sekarang</button>
+        <div id="resultArea"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    requireAuth();
+    renderNav('spin');
+
+    /* ---------- State filter ---------- */
+    const state = { maxDistance: 5, prices: [1, 2, 3], halal: 'all', cuisine: 'all' };
+    let current = [];          // restoran yang masuk roda
+    let rotation = 0;          // sudut roda saat ini (radians)
+    let spinning = false;
+
+    /* ---------- Setup kontrol filter ---------- */
+    const cuisines = ['all', ...new Set(getRestaurants().map(r => r.cuisine))];
+    cuisineSel.innerHTML = cuisines
+      .map(c => `<option value="${c}">${c === 'all' ? 'Semua Masakan' : c}</option>`).join('');
+
+    distRange.addEventListener('input', () => {
+      state.maxDistance = +distRange.value;
+      distVal.textContent = distRange.value;
+      refresh();
+    });
+    priceChips.addEventListener('click', (e) => {
+      const b = e.target.closest('.chip'); if (!b) return;
+      b.classList.toggle('on');
+      state.prices = [...priceChips.querySelectorAll('.chip.on')].map(x => +x.dataset.price);
+      refresh();
+    });
+    halalChips.addEventListener('click', (e) => {
+      const b = e.target.closest('.chip'); if (!b) return;
+      halalChips.querySelectorAll('.chip').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      state.halal = b.dataset.halal;
+      refresh();
+    });
+    cuisineSel.addEventListener('change', () => { state.cuisine = cuisineSel.value; refresh(); });
+
+    /* ---------- Hitung daftar & gambar roda ---------- */
+    function refresh() {
+      current = filterRestaurants(state);
+      matchCount.textContent = current.length;
+      resultArea.innerHTML = '';
+      drawWheel();
+    }
+
+    const canvas = document.getElementById('wheel');
+    const ctx = canvas.getContext('2d');
+    const SIZE = 600, CX = 300, CY = 300, R = 285;
+
+    function drawWheel() {
+      ctx.clearRect(0, 0, SIZE, SIZE);
+      if (!current.length) {
+        // tampilkan pesan kosong
+        wheelArea.querySelector('.wheel-box').style.display = 'none';
+        spinBtn.disabled = true; spinBtn.style.opacity = .5;
+        if (!document.getElementById('emptyW')) {
+          const d = document.createElement('div');
+          d.id = 'emptyW'; d.className = 'card pad spin-empty';
+          d.style.width = 'min(440px,86vw)';
+          d.innerHTML = '<div class="big">🤷</div><h3>Tidak ada yang cocok</h3><p class="muted">Coba longgarkan filtermu.</p>';
+          wheelArea.appendChild(d);
+        }
+        return;
+      }
+      document.getElementById('emptyW')?.remove();
+      wheelArea.querySelector('.wheel-box').style.display = '';
+      spinBtn.disabled = false; spinBtn.style.opacity = 1;
+
+      const n = current.length;
+      const seg = (Math.PI * 2) / n;
+      for (let i = 0; i < n; i++) {
+        const start = i * seg;
+        const r = current[i];
+        // potongan
+        ctx.beginPath();
+        ctx.moveTo(CX, CY);
+        ctx.arc(CX, CY, R, start, start + seg);
+        ctx.closePath();
+        ctx.fillStyle = r.tint;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,253,247,.7)'; ctx.lineWidth = 3; ctx.stroke();
+        // label
+        ctx.save();
+        ctx.translate(CX, CY);
+        ctx.rotate(start + seg / 2);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#fff';
+        ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+        const label = r.name.length > 18 ? r.name.slice(0, 17) + '…' : r.name;
+        ctx.fillText(label, R - 24, 6);
+        ctx.font = '30px serif';
+        ctx.fillText(r.emoji, R - 24, 40);
+        ctx.restore();
+      }
+      canvas.style.transform = `rotate(${rotation}rad)`;
+    }
+
+    /* ---------- Synthesizer Efek Suara (Web Audio API) ---------- */
+    let audioCtx = null;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    // Suara klik mekanis (Tink!)
+    function playClickSound() {
+      try {
+        const ctx = getAudioContext();
+        const osc = ctx.createOscillator();
+        const gainNode = ctx.createGain();
+
+        osc.connect(gainNode);
+        gainNode.connect(ctx.destination);
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(750, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(120, ctx.currentTime + 0.04);
+
+        gainNode.gain.setValueAtTime(0.06, ctx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
+
+        osc.start();
+        osc.stop(ctx.currentTime + 0.04);
+      } catch (e) {
+        console.warn('Gagal memutar audio:', e);
+      }
+    }
+
+    // Suara lonceng perayaan (Celebration Fanfare)
+    function playCelebrationSound() {
+      try {
+        const ctx = getAudioContext();
+        const now = ctx.currentTime;
+        
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gainNode = ctx.createGain();
+          
+          osc.connect(gainNode);
+          gainNode.connect(ctx.destination);
+          
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.1);
+          
+          gainNode.gain.setValueAtTime(0, now + i * 0.1);
+          gainNode.gain.linearRampToValueAtTime(0.12, now + i * 0.1 + 0.02);
+          gainNode.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.35);
+          
+          osc.start(now + i * 0.1);
+          osc.stop(now + i * 0.1 + 0.35);
+        });
+      } catch (e) {
+        console.warn('Gagal memutar audio:', e);
+      }
+    }
+
+    // Fungsi membaca sudut rotasi canvas saat ini
+    function getRotationAngle(el) {
+      const st = window.getComputedStyle(el, null);
+      const tr = st.getPropertyValue("transform") || st.getPropertyValue("-webkit-transform");
+      if (!tr || tr === "none") return 0;
+      const values = tr.split('(')[1].split(')')[0].split(',');
+      const a = parseFloat(values[0]);
+      const b = parseFloat(values[1]);
+      return Math.atan2(b, a);
+    }
+
+    // Pemantau perpindahan segmen roda untuk membunyikan klik
+    let lastSegmentIndex = -1;
+    function monitorWheelClicks() {
+      if (!spinning || !current.length) return;
+
+      const angle = getRotationAngle(canvas);
+      const n = current.length;
+      const segAngle = (Math.PI * 2) / n;
+
+      // Pointer berada di atas (-90 derajat atau 1.5 * Math.PI)
+      const pointerAngle = Math.PI * 1.5;
+      const relativeAngle = (pointerAngle - angle + Math.PI * 4) % (Math.PI * 2);
+      const currentSegmentIndex = Math.floor(relativeAngle / segAngle);
+
+      if (currentSegmentIndex !== lastSegmentIndex) {
+        playClickSound();
+        lastSegmentIndex = currentSegmentIndex;
+      }
+
+      requestAnimationFrame(monitorWheelClicks);
+    }
+
+    /* ---------- Aksi putar ---------- */
+    spinBtn.addEventListener('click', () => {
+      if (spinning || !current.length) return;
+      
+      // Inisialisasi audio context saat klik pertama user
+      getAudioContext();
+
+      spinning = true; spinBtn.disabled = true; spinBtn.textContent = 'Memutar…';
+      resultArea.innerHTML = '';
+
+      const winner = pickWinner(current);
+      const idx = current.indexOf(winner);
+      const n = current.length;
+      const seg = (Math.PI * 2) / n;
+
+      // pointer di atas (sudut -90° / 1.5π). Hitung target agar tengah segmen pemenang berhenti di pointer.
+      const segCenter = idx * seg + seg / 2;
+      const target = (Math.PI * 1.5) - segCenter;
+      const extraTurns = 6 * Math.PI * 2; // 6 putaran penuh
+      // normalisasi agar selalu maju
+      let final = target;
+      while (final < rotation + extraTurns) final += Math.PI * 2;
+      rotation = final;
+      canvas.style.transform = `rotate(${rotation}rad)`;
+
+      // Mulai memantau sudut roda untuk efek suara klik
+      lastSegmentIndex = -1;
+      monitorWheelClicks();
+
+      setTimeout(() => {
+        spinning = false; spinBtn.disabled = false; spinBtn.textContent = '🎲 Putar Lagi';
+        playCelebrationSound(); // Mainkan musik perayaan kemenangan
+        addHistory(winner.id);
+        showResult(winner);
+      }, 5100);
+    });
+
+    function showResult(r) {
+      const fav = isFavorite(r.id);
+      resultArea.innerHTML = `
+        <div class="card pad result">
+          <div class="badge soft" style="margin-bottom:10px">🎉 Pilihan untukmu</div>
+          <div class="res-top">
+            <div class="res-emoji" style="background:${r.tint}22; overflow: hidden; position: relative;">
+              ${r.image ? `<img src="${r.image}" alt="${r.name}" style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0;" />` : r.emoji}
+            </div>
+            <div>
+              <h3>${r.name}</h3>
+              <div class="muted" style="font-size:14px">${r.cuisine} · ${r.area}</div>
+            </div>
+          </div>
+          <div class="res-meta">
+            ${starHTML(r.rating)} <span class="muted" style="font-size:13px">${r.rating}</span>
+            <span class="badge ${r.halal ? 'halal' : 'non'}">${r.halal ? '✓ Halal' : 'Non-Halal'}</span>
+            <span class="badge price">${priceLabel(r.priceLevel)}</span>
+            <span class="badge soft">📍 ${r.distance} km</span>
+          </div>
+          <p class="muted" style="font-size:14px;margin-bottom:14px">${r.desc}</p>
+          <div class="res-actions">
+            <a class="btn btn-dark" href="detail.html?id=${r.id}">Lihat Detail</a>
+            <button class="btn btn-outline" id="favBtn">${fav ? '♥ Tersimpan' : '♡ Favoritkan'}</button>
+          </div>
+        </div>`;
+      document.getElementById('favBtn').addEventListener('click', (e) => {
+        const added = toggleFavorite(r.id);
+        e.target.textContent = added ? '♥ Tersimpan' : '♡ Favoritkan';
+        toast(added ? 'Ditambahkan ke favorit' : 'Dihapus dari favorit', added ? 'success' : 'info');
+      });
+    }
+
+    refresh();
+  </script>
+</body>
+</html>

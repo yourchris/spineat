@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpinEat! — Favorit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <div id="topnav"></div>
+    <div class="page">
+      <div class="section-head">
+        <div>
+          <h2>Favoritku ♥</h2>
+          <p class="muted">Tempat makan yang kamu simpan untuk dikunjungi nanti.</p>
+        </div>
+      </div>
+      <div id="favRoot"></div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    requireAuth();
+    renderNav('favorites');
+
+    const root = document.getElementById('favRoot');
+
+    function render() {
+      const list = getFavorites().map(getRestaurant).filter(Boolean);
+      if (!list.length) {
+        root.innerHTML = `<div class="empty">
+          <div class="big">🤍</div>
+          <h3>Belum ada favorit</h3>
+          <p class="muted">Putar roda dan simpan tempat favoritmu!</p>
+          <a class="btn btn-primary" href="spin.html" style="margin-top:16px">🎲 Mulai Spin</a>
+        </div>`;
+        return;
+      }
+      root.innerHTML = `<div class="grid grid-3">${list.map(cardHTML).join('')}</div>`;
+      root.querySelectorAll('.r-fav').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          toggleFavorite(btn.dataset.id);
+          toast('Dihapus dari favorit', 'info');
+          render();
+        });
+      });
+    }
+
+    function cardHTML(r) {
+      return `<a class="card r-card" href="detail.html?id=${r.id}">
+        <div class="r-thumb" style="background:${r.tint}22; overflow: hidden; position: relative;">
+          ${r.image ? `<img src="${r.image}" alt="${r.name}" style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0;" />` : r.emoji}
+          <button class="r-fav on" data-id="${r.id}" title="Hapus favorit" style="z-index: 2;">♥</button>
+        </div>
+        <div class="r-body">
+          <h3>${r.name}</h3>
+          <div class="r-tags">
+            <span class="badge ${r.halal ? 'halal' : 'non'}">${r.halal ? 'Halal' : 'Non-Halal'}</span>
+            <span class="badge price">${priceLabel(r.priceLevel)}</span>
+          </div>
+          <div class="r-foot">
+            <span>${starHTML(r.rating)} <span class="muted" style="font-size:13px">${r.rating}</span></span>
+            <span class="dist">📍 ${r.distance} km</span>
+          </div>
+        </div>
+      </a>`;
+    }
+
+    render();
+  </script>
+</body>
+</html>

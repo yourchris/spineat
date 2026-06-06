@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpinEat! Admin — Pengguna</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+  <div class="admin-shell">
+    <div id="adminnav"></div>
+    <main class="admin-main">
+      <div class="admin-top">
+        <div>
+          <h1>Pengguna</h1>
+          <p>Daftar pengguna terdaftar di SpinEat!.</p>
+        </div>
+      </div>
+
+      <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:24px" id="kpis"></div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Daftar Pengguna (<span id="count">0</span>)</h3>
+          <input id="search" placeholder="🔍 Cari nama / email…" style="border:1.5px solid var(--line);border-radius:999px;padding:9px 16px;font-family:inherit;font-size:14px" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Pengguna</th><th>Email</th><th>Peran</th><th>Total Spin</th><th>Bergabung</th><th>Aksi</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    requireAdmin();
+    renderAdminNav('users');
+
+    let term = '';
+    search.addEventListener('input', () => { term = search.value.toLowerCase(); render(); });
+
+    function render() {
+      const all = getUsers();
+      const admins = all.filter(u => u.role === 'admin').length;
+      const totalSpins = all.reduce((s, u) => s + (u.spins || 0), 0);
+      kpis.innerHTML = `
+        <div class="kpi"><div class="k-ic">👥</div><div class="k-num">${all.length}</div><div class="k-lbl">Total Pengguna</div></div>
+        <div class="kpi"><div class="k-ic">🛡️</div><div class="k-num">${admins}</div><div class="k-lbl">Administrator</div></div>
+        <div class="kpi"><div class="k-ic">🎲</div><div class="k-num">${totalSpins}</div><div class="k-lbl">Akumulasi Spin</div></div>`;
+
+      count.textContent = all.length;
+      const list = all.filter(u => u.name.toLowerCase().includes(term) || u.email.toLowerCase().includes(term));
+      const me = getCurrentUser();
+      tbody.innerHTML = list.map(u => `
+        <tr>
+          <td><span class="t-emoji" style="background:var(--cream)">${u.name.charAt(0)}</span>${u.name}</td>
+          <td>${u.email}</td>
+          <td>${u.role === 'admin' ? '<span class="badge price">Admin</span>' : '<span class="badge soft">User</span>'}</td>
+          <td>${u.spins || 0}</td>
+          <td>${new Date(u.joined).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+          <td class="actions">
+            ${u.id === me.id
+              ? '<span class="muted" style="font-size:13px">Akun ini</span>'
+              : `<button class="icon-btn danger" title="Hapus" onclick="del('${u.id}','${u.name.replace(/'/g, '')}')">🗑️</button>`}
+          </td>
+        </tr>`).join('') || `<tr><td colspan="6" class="muted" style="text-align:center;padding:30px">Tidak ada pengguna.</td></tr>`;
+    }
+
+    function del(id, name) {
+      if (confirm(`Hapus pengguna "${name}"?`)) {
+        saveUsers(getUsers().filter(u => u.id !== id));
+        toast('Pengguna dihapus', 'info'); render();
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>

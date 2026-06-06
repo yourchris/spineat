@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpinEat! Admin — Promosi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+  <div class="admin-shell">
+    <div id="adminnav"></div>
+    <main class="admin-main">
+      <div class="admin-top">
+        <div>
+          <h1>Promosi</h1>
+          <p>Kelola promo berbayar dari mitra kuliner.</p>
+        </div>
+        <button class="btn btn-primary" onclick="openForm()">+ Tambah Promo</button>
+      </div>
+
+      <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:24px" id="kpis"></div>
+
+      <div class="grid grid-3" id="grid"></div>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-back" id="modal">
+    <div class="modal">
+      <div class="modal-head"><h3 id="modalTitle">Tambah Promo</h3><button class="x-btn" onclick="closeForm()">✕</button></div>
+      <div class="modal-body">
+        <input type="hidden" id="fId" />
+        <div class="field"><label>Judul Promo</label><input id="fTitle" placeholder="Diskon 20% …" /></div>
+        <div class="field"><label>Restoran</label><select id="fResto"></select></div>
+        <div class="row">
+          <div class="field" style="flex:1"><label>Kode</label><input id="fCode" placeholder="HEMAT20" /></div>
+          <div class="field"><label>Aktif</label><label class="toggle"><input type="checkbox" id="fActive" checked /><span class="track"></span></label></div>
+        </div>
+        <div class="field"><label>Deskripsi</label><textarea id="fDesc" rows="2" placeholder="Detail promo…"></textarea></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" onclick="closeForm()">Batal</button>
+        <button class="btn btn-primary" onclick="saveForm()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    requireAdmin();
+    renderAdminNav('promotions');
+
+    function render() {
+      const promos = getPromos();
+      const active = promos.filter(p => p.active).length;
+      kpis.innerHTML = `
+        <div class="kpi"><div class="k-ic">🏷️</div><div class="k-num">${promos.length}</div><div class="k-lbl">Total Promo</div></div>
+        <div class="kpi accent"><div class="k-ic">🔥</div><div class="k-num">${active}</div><div class="k-lbl">Sedang Aktif</div></div>
+        <div class="kpi"><div class="k-ic">😴</div><div class="k-num">${promos.length - active}</div><div class="k-lbl">Nonaktif</div></div>`;
+
+      grid.innerHTML = promos.map(p => {
+        const r = getRestaurant(p.restaurantId);
+        return `<div class="card pad" style="position:relative">
+          <div class="row between" style="margin-bottom:8px">
+            <span class="badge ${p.active ? 'halal' : 'soft'}"><span class="dot ${p.active ? 'green' : 'gray'}"></span>${p.active ? 'Aktif' : 'Nonaktif'}</span>
+            <div>
+              <button class="icon-btn" onclick="openForm('${p.id}')">✏️</button>
+              <button class="icon-btn danger" onclick="del('${p.id}')">🗑️</button>
+            </div>
+          </div>
+          <h3 style="font-size:20px">${p.title}</h3>
+          <p class="muted" style="font-size:14px;margin:6px 0 12px">${p.desc}</p>
+          <div class="row between" style="align-items:center">
+            <span class="muted" style="font-size:13px">${r ? r.emoji + ' ' + r.name : 'Restoran dihapus'}</span>
+            <span class="badge price" style="font-family:monospace">${p.code}</span>
+          </div>
+        </div>`;
+      }).join('') || `<p class="muted">Belum ada promo.</p>`;
+    }
+
+    function fillRestoSelect() {
+      fResto.innerHTML = getRestaurants().map(r => `<option value="${r.id}">${r.emoji} ${r.name}</option>`).join('');
+    }
+
+    function openForm(id) {
+      fillRestoSelect();
+      modal.classList.add('open');
+      if (id) {
+        const p = getPromos().find(x => x.id === id);
+        modalTitle.textContent = 'Edit Promo';
+        fId.value = p.id; fTitle.value = p.title; fResto.value = p.restaurantId;
+        fCode.value = p.code; fActive.checked = p.active; fDesc.value = p.desc;
+      } else {
+        modalTitle.textContent = 'Tambah Promo';
+        fId.value = ''; fTitle.value = ''; fCode.value = ''; fActive.checked = true; fDesc.value = '';
+      }
+    }
+    function closeForm() { modal.classList.remove('open'); }
+
+    function saveForm() {
+      if (!fTitle.value.trim()) { toast('Judul wajib diisi', 'error'); return; }
+      const promos = getPromos();
+      const data = {
+        title: fTitle.value.trim(), restaurantId: fResto.value,
+        code: (fCode.value.trim() || 'PROMO').toUpperCase(),
+        active: fActive.checked, desc: fDesc.value.trim() || '-',
+      };
+      if (fId.value) { Object.assign(promos.find(p => p.id === fId.value), data); toast('Promo diperbarui', 'success'); }
+      else { promos.push({ id: 'p' + Date.now(), ...data }); toast('Promo ditambahkan', 'success'); }
+      savePromos(promos); closeForm(); render();
+    }
+
+    function del(id) {
+      if (confirm('Hapus promo ini?')) { savePromos(getPromos().filter(p => p.id !== id)); toast('Promo dihapus', 'info'); render(); }
+    }
+
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeForm(); });
+    render();
+  </script>
+</body>
+</html>

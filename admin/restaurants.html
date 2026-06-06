@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpinEat! Admin — Restoran</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+  <div class="admin-shell">
+    <div id="adminnav"></div>
+    <main class="admin-main">
+      <div class="admin-top">
+        <div>
+          <h1>Kelola Restoran</h1>
+          <p>Tambah, ubah, atau hapus data restoran (mock).</p>
+        </div>
+        <button class="btn btn-primary" onclick="openForm()">+ Tambah Restoran</button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Daftar Restoran (<span id="count">0</span>)</h3>
+          <input id="search" placeholder="🔍 Cari restoran…" style="border:1.5px solid var(--line);border-radius:999px;padding:9px 16px;font-family:inherit;font-size:14px" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Nama</th><th>Kategori</th><th>Harga</th><th>Halal</th><th>Rating</th><th>Jarak</th><th>Aksi</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal form -->
+  <div class="modal-back" id="modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalTitle">Tambah Restoran</h3>
+        <button class="x-btn" onclick="closeForm()">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="fId" />
+        <div class="field"><label>Nama</label><input id="fName" placeholder="Nama restoran" /></div>
+        <div class="row">
+          <div class="field" style="flex:1"><label>Kategori</label><input id="fCuisine" placeholder="Indonesia / Jepang / …" /></div>
+          <div class="field" style="width:90px"><label>Emoji</label><input id="fEmoji" placeholder="🍜" maxlength="2" /></div>
+        </div>
+        <div class="row">
+          <div class="field" style="flex:1"><label>Area</label><input id="fArea" placeholder="Denpasar" /></div>
+          <div class="field" style="width:110px"><label>Jarak (km)</label><input id="fDist" type="number" step="0.1" value="2" /></div>
+        </div>
+        <div class="row">
+          <div class="field" style="flex:1">
+            <label>Harga</label>
+            <select id="fPrice"><option value="1">Murah (Rp)</option><option value="2" selected>Sedang (Rp Rp)</option><option value="3">Premium (Rp Rp Rp)</option></select>
+          </div>
+          <div class="field" style="width:110px"><label>Rating</label><input id="fRating" type="number" step="0.1" min="1" max="5" value="4.5" /></div>
+        </div>
+        <div class="field">
+          <label>Status</label>
+          <label class="toggle"><input type="checkbox" id="fHalal" checked /><span class="track"></span> Halal</label>
+        </div>
+        <div class="field"><label>Deskripsi</label><textarea id="fDesc" rows="2" placeholder="Deskripsi singkat…"></textarea></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" onclick="closeForm()">Batal</button>
+        <button class="btn btn-primary" onclick="saveForm()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    requireAdmin();
+    renderAdminNav('restaurants');
+
+    let term = '';
+    search.addEventListener('input', () => { term = search.value.toLowerCase(); render(); });
+
+    function render() {
+      const list = getRestaurants().filter(r => r.name.toLowerCase().includes(term) || r.cuisine.toLowerCase().includes(term));
+      count.textContent = getRestaurants().length;
+      tbody.innerHTML = list.map(r => `
+        <tr>
+          <td><span class="t-emoji" style="background:${r.tint}22">${r.emoji}</span>${r.name}</td>
+          <td>${r.cuisine}</td>
+          <td><span class="badge price">${priceLabel(r.priceLevel)}</span></td>
+          <td>${r.halal ? '<span class="badge halal">Halal</span>' : '<span class="badge non">Non</span>'}</td>
+          <td>${r.rating} ⭐</td>
+          <td>${r.distance} km</td>
+          <td class="actions">
+            <button class="icon-btn" title="Edit" onclick="openForm('${r.id}')">✏️</button>
+            <button class="icon-btn danger" title="Hapus" onclick="del('${r.id}')">🗑️</button>
+          </td>
+        </tr>`).join('') || `<tr><td colspan="7" class="muted" style="text-align:center;padding:30px">Tidak ada restoran.</td></tr>`;
+    }
+
+    function openForm(id) {
+      modal.classList.add('open');
+      if (id) {
+        const r = getRestaurant(id);
+        modalTitle.textContent = 'Edit Restoran';
+        fId.value = r.id; fName.value = r.name; fCuisine.value = r.cuisine; fEmoji.value = r.emoji;
+        fArea.value = r.area; fDist.value = r.distance; fPrice.value = r.priceLevel;
+        fRating.value = r.rating; fHalal.checked = r.halal; fDesc.value = r.desc;
+      } else {
+        modalTitle.textContent = 'Tambah Restoran';
+        fId.value = ''; fName.value = ''; fCuisine.value = ''; fEmoji.value = '🍽️';
+        fArea.value = ''; fDist.value = 2; fPrice.value = 2; fRating.value = 4.5;
+        fHalal.checked = true; fDesc.value = '';
+      }
+    }
+    function closeForm() { modal.classList.remove('open'); }
+
+    function saveForm() {
+      if (!fName.value.trim()) { toast('Nama wajib diisi', 'error'); return; }
+      const list = getRestaurants();
+      const tints = ['#E8513A', '#F2A93B', '#3E6B4F', '#B23A2E'];
+      const data = {
+        name: fName.value.trim(), cuisine: fCuisine.value.trim() || 'Lainnya',
+        emoji: fEmoji.value || '🍽️', area: fArea.value.trim() || '-',
+        distance: +fDist.value, priceLevel: +fPrice.value,
+        rating: Math.min(5, Math.max(1, +fRating.value)), halal: fHalal.checked,
+        desc: fDesc.value.trim() || 'Belum ada deskripsi.',
+      };
+      if (fId.value) {
+        const r = list.find(x => x.id === fId.value);
+        Object.assign(r, data);
+        toast('Restoran diperbarui', 'success');
+      } else {
+        list.push({
+          id: 'r' + Date.now(), tint: tints[Math.floor(Math.random() * tints.length)],
+          reviews: 0, lat: -8.67, lng: 115.21, hours: '09.00 – 22.00',
+          menu: [], reviewList: [], ...data,
+        });
+        toast('Restoran ditambahkan', 'success');
+      }
+      saveRestaurants(list);
+      closeForm(); render();
+    }
+
+    function del(id) {
+      const r = getRestaurant(id);
+      if (confirm(`Hapus "${r.name}"?`)) {
+        saveRestaurants(getRestaurants().filter(x => x.id !== id));
+        toast('Restoran dihapus', 'info'); render();
+      }
+    }
+
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeForm(); });
+    render();
+  </script>
+</body>
+</html>

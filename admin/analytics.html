@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpinEat! Admin — Analitik</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+  <div class="admin-shell">
+    <div id="adminnav"></div>
+    <main class="admin-main">
+      <div class="admin-top">
+        <div>
+          <h1>Analitik</h1>
+          <p>Ringkasan data restoran dan perilaku spin pengguna.</p>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpis" style="margin-bottom:24px"></div>
+
+      <div class="detail-grid" style="margin-bottom:24px">
+        <div class="panel">
+          <div class="panel-head"><h3>Distribusi Kategori Masakan</h3></div>
+          <div class="pad"><div class="bars" id="cuisineBars"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Komposisi Harga</h3></div>
+          <div class="pad"><div class="bars" id="priceBars"></div></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h3>Restoran Paling Sering Keluar (dari Riwayat Spin)</h3></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Restoran</th><th>Kategori</th><th>Jumlah Spin</th><th>Popularitas</th></tr></thead>
+            <tbody id="spinTbl"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    requireAdmin();
+    renderAdminNav('analytics');
+
+    const restos = getRestaurants();
+    const hist = getHistory();
+    const halalCount = restos.filter(r => r.halal).length;
+
+    kpis.innerHTML = `
+      <div class="kpi"><div class="k-ic">🍽️</div><div class="k-num">${restos.length}</div><div class="k-lbl">Restoran</div></div>
+      <div class="kpi accent"><div class="k-ic">🎲</div><div class="k-num">${hist.length}</div><div class="k-lbl">Total Spin Tercatat</div></div>
+      <div class="kpi"><div class="k-ic">✓</div><div class="k-num">${Math.round(halalCount / restos.length * 100)}%</div><div class="k-lbl">Restoran Halal</div></div>
+      <div class="kpi"><div class="k-ic">⭐</div><div class="k-num">${(restos.reduce((s, r) => s + r.rating, 0) / restos.length).toFixed(1)}</div><div class="k-lbl">Rata-rata Rating</div></div>`;
+
+    /* ---- bar chart kategori ---- */
+    const cuisineCount = {};
+    restos.forEach(r => cuisineCount[r.cuisine] = (cuisineCount[r.cuisine] || 0) + 1);
+    renderBars('cuisineBars', Object.entries(cuisineCount).sort((a, b) => b[1] - a[1]));
+
+    /* ---- bar chart harga ---- */
+    const priceCount = { 'Murah': 0, 'Sedang': 0, 'Premium': 0 };
+    restos.forEach(r => priceCount[['', 'Murah', 'Sedang', 'Premium'][r.priceLevel]]++);
+    renderBars('priceBars', Object.entries(priceCount));
+
+    function renderBars(elId, entries) {
+      const max = Math.max(...entries.map(e => e[1]), 1);
+      document.getElementById(elId).innerHTML = entries.map(([label, val]) => `
+        <div class="bar-col">
+          <span class="bar-val">${val}</span>
+          <div class="bar" style="height:0"></div>
+          <span class="bar-lbl">${label}</span>
+        </div>`).join('');
+      // animasi tinggi
+      requestAnimationFrame(() => {
+        document.getElementById(elId).querySelectorAll('.bar-col').forEach((col, i) => {
+          col.querySelector('.bar').style.height = (entries[i][1] / max * 100) + '%';
+        });
+      });
+    }
+
+    /* ---- tabel spin terbanyak ---- */
+    const spinCount = {};
+    hist.forEach(h => spinCount[h.restaurantId] = (spinCount[h.restaurantId] || 0) + 1);
+    const ranked = Object.entries(spinCount).sort((a, b) => b[1] - a[1]);
+    const maxSpin = ranked.length ? ranked[0][1] : 1;
+
+    spinTbl.innerHTML = ranked.length ? ranked.map(([id, c], i) => {
+      const r = getRestaurant(id); if (!r) return '';
+      return `<tr>
+        <td><strong>${i + 1}</strong></td>
+        <td><span class="t-emoji" style="background:${r.tint}22">${r.emoji}</span>${r.name}</td>
+        <td>${r.cuisine}</td>
+        <td>${c}×</td>
+        <td><div style="background:var(--cream);border-radius:999px;height:10px;width:160px;max-width:40vw"><div style="background:var(--tomato);height:100%;border-radius:999px;width:${c / maxSpin * 100}%"></div></div></td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="5" class="muted" style="text-align:center;padding:30px">Belum ada data spin. Lakukan beberapa spin dulu di halaman utama.</td></tr>`;
+  </script>
+</body>
+</html>

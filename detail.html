@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpinEat! — Detail</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <div id="topnav"></div>
+    <div class="page">
+      <a href="javascript:history.back()" class="btn-ghost" style="padding-left:0">← Kembali</a>
+      <div id="detailRoot"></div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    requireAuth();
+    renderNav('');
+
+    const r = getRestaurant(getParam('id'));
+    const root = document.getElementById('detailRoot');
+
+    if (!r) {
+      root.innerHTML = `<div class="empty"><div class="big">🔍</div><h3>Restoran tidak ditemukan</h3>
+        <a class="btn btn-primary" href="spin.html" style="margin-top:14px">Kembali memutar</a></div>`;
+    } else {
+      const fav = isFavorite(r.id);
+      root.innerHTML = `
+        <div class="detail-hero" style="background:${r.tint}22;">
+          ${r.image ? `<img src="${r.image}" alt="${r.name}" />` : r.emoji}
+        </div>
+
+        <div class="row between" style="margin-top:22px;flex-wrap:wrap;gap:12px">
+          <div>
+            <h1 class="detail-title">${r.name}</h1>
+            <div class="muted">${r.cuisine} · ${r.area}</div>
+          </div>
+          <button class="btn ${fav ? 'btn-primary' : 'btn-outline'}" id="favBtn">
+            ${fav ? '♥ Tersimpan' : '♡ Favoritkan'}
+          </button>
+        </div>
+
+        <div class="res-meta">
+          ${starHTML(r.rating)} <span class="muted">${r.rating} (${r.reviews.toLocaleString('id-ID')} ulasan)</span>
+          <span class="badge ${r.halal ? 'halal' : 'non'}">${r.halal ? '✓ Halal' : 'Non-Halal'}</span>
+          <span class="badge price">${priceLabel(r.priceLevel)} · ${priceText(r.priceLevel)}</span>
+          <span class="badge soft">📍 ${r.distance} km</span>
+        </div>
+
+        <div class="detail-grid">
+          <div>
+            <div class="card pad" style="margin-bottom:22px">
+              <h3 style="font-size:22px;margin-bottom:6px">Tentang</h3>
+              <p class="muted">${r.desc}</p>
+            </div>
+
+            <div class="card pad" style="margin-bottom:22px">
+              <h3 style="font-size:22px;margin-bottom:8px">🍴 Menu Andalan</h3>
+              ${r.menu.map(m => `
+                <div class="menu-item">
+                  <span class="mi-name">${m.name}</span>
+                  <span class="mi-price">${formatRupiah(m.price)}</span>
+                </div>`).join('')}
+            </div>
+
+            <div class="card pad">
+              <h3 style="font-size:22px;margin-bottom:8px">💬 Ulasan Pengunjung</h3>
+              ${r.reviewList.map(rv => `
+                <div class="review">
+                  <div class="rv-head">
+                    <span class="rv-user">${rv.user}</span>
+                    ${starHTML(rv.rating)}
+                  </div>
+                  <p class="muted" style="font-size:14px;margin-top:4px">${rv.text}</p>
+                </div>`).join('')}
+            </div>
+          </div>
+
+          <div>
+            <div class="card pad" style="margin-bottom:22px">
+              <h3 style="font-size:20px;margin-bottom:8px">ℹ️ Informasi</h3>
+              <div class="info-row"><span>Alamat</span><span style="text-align:right;max-width:55%">${r.address}</span></div>
+              <div class="info-row"><span>Jam Buka</span><span>${r.hours}</span></div>
+              <div class="info-row"><span>Jarak</span><span>${r.distance} km dari kamu</span></div>
+              <div class="info-row"><span>Kategori</span><span>${r.cuisine}</span></div>
+            </div>
+            <a class="btn btn-dark btn-block" target="_blank" rel="noopener"
+               href="https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lng}">
+              🗺️ Buka di Google Maps
+            </a>
+            <a class="btn btn-primary btn-block" href="spin.html" style="margin-top:10px">🎲 Putar Lagi</a>
+          </div>
+        </div>`;
+
+      document.getElementById('favBtn').addEventListener('click', (e) => {
+        const added = toggleFavorite(r.id);
+        const b = e.currentTarget;
+        b.textContent = added ? '♥ Tersimpan' : '♡ Favoritkan';
+        b.className = 'btn ' + (added ? 'btn-primary' : 'btn-outline');
+        toast(added ? 'Ditambahkan ke favorit' : 'Dihapus dari favorit', added ? 'success' : 'info');
+      });
+    }
+  </script>
+</body>
+</html>
